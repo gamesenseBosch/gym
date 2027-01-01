@@ -1,4 +1,4 @@
-const APPVERSION = '1.0';
+const APPVERSION = '1.1';
 const Z = { seite: 'training', vorlage: null, reiter: 'muskeln', monat: null, korrektur: null, korrekturBlatt: null, korrekturWahl: null };
 const alsApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const inSafari = 'standalone' in navigator && !navigator.standalone;
@@ -34,6 +34,8 @@ function vTraining() {
 }
 
 function erinnerung() {
+  if (Online.klemmt()) return `<section class="karte sicher"><div><b>Sicherung stockt</b><p class="leise">Deine Daten sind auf dem iPhone, aber noch nicht online.</p></div><button type="button" class="neben" data-a="online">Ansehen</button></section>`;
+  if (S.online?.stand && Date.now() - S.online.stand < 14 * TAG) return '';
   const seit = S.einst.letzteSicherung || 0, neu = S.einheiten.filter((e) => e.start > seit);
   if (neu.length < 5 || Date.now() - (seit || neu[0].start) < 14 * TAG || Date.now() < (S.einst.erinnernAb || 0)) return '';
   return `<section class="karte sicher"><div><b>Kurz sichern?</b><p class="leise">${neu.length} Trainings sind noch nicht gesichert.</p></div><button type="button" class="neben" data-a="sichern">Sichern</button><button type="button" class="rund" data-a="spaeter" aria-label="Später erinnern">${I.zu}</button></section>`;
@@ -491,8 +493,9 @@ function vEinstellungen() {
   const e = S.einst, schalter = (a, an, t) => `<button type="button" class="schalter" role="switch" data-a="${a}" aria-checked="${an}" aria-label="${t}"><i></i></button>`;
   return `<main>${kopf('Einstellungen')}<h2 class="abschnitt">Pause</h2><section class="karte einst"><div class="ezeile"><div><b>Pausenlänge</b></div><div class="zaehler breit"><button type="button" data-a="pause" data-w="-15" aria-label="15 Sekunden weniger" ${e.pause <= 15 ? 'disabled' : ''}>${I.minus}</button><b>${minSek(e.pause)}</b><button type="button" data-a="pause" data-w="15" aria-label="15 Sekunden mehr" ${e.pause >= 900 ? 'disabled' : ''}>${I.plus}</button></div></div><div class="ezeile"><div><b>Ton am Ende</b></div>${schalter('ton', e.ton, 'Ton am Ende der Pause')}</div><div class="ezeile"><div><b>iPhone-Timer mitstarten</b><p class="leise">Klingelt auch bei gesperrtem Bildschirm.</p></div>${schalter('iphoneTimer', e.iphoneTimer, 'iPhone-Timer mitstarten')}</div><button type="button" class="ezeile" data-a="iphoneAnleitung"><div><b>So richtest du ihn ein</b></div>${I.weiter}</button></section>
   <p class="leise unterkarte">Der eigene Timer klingelt nur, solange Gym offen ist. Bei gesperrtem Bildschirm oder in einer anderen App bleibt er meist stumm. Die Restzeit stimmt trotzdem immer.</p>
-  <h2 class="abschnitt">Sicherung</h2><section class="karte einst"><button type="button" class="ezeile" data-a="sichern"><div><b>Jetzt sichern</b><p class="leise">${e.letzteSicherung ? `Zuletzt ${vorWann(e.letzteSicherung)}` : 'Noch nie gesichert'}</p></div>${I.weiter}</button><button type="button" class="ezeile" data-a="einspielen"><div><b>Wiederherstellen</b></div>${I.weiter}</button></section>
-  <p class="leise unterkarte">Deine Daten liegen nur auf diesem iPhone. Löschst du das Symbol vom Home-Bildschirm, können sie weg sein. Sichere vorher.</p><p class="leise version">Gym ${APPVERSION}</p></main><input type="file" id="datei" accept=".json,application/json" hidden>`;
+  <h2 class="abschnitt">Automatische Sicherung</h2><section class="karte einst"><button type="button" class="ezeile" data-a="online"><div><b>${S.online ? 'Verbunden' : 'Schlüssel eingeben'}</b><p class="leise${Online.klemmt() ? ' warnt' : ''}" data-online>${esc(Online.zustand())}</p></div>${I.weiter}</button></section>
+  <h2 class="abschnitt">Sicherung als Datei</h2><section class="karte einst"><button type="button" class="ezeile" data-a="sichern"><div><b>Jetzt sichern</b><p class="leise">${e.letzteSicherung ? `Zuletzt ${vorWann(e.letzteSicherung)}` : 'Noch nie gesichert'}</p></div>${I.weiter}</button><button type="button" class="ezeile" data-a="einspielen"><div><b>Wiederherstellen</b></div>${I.weiter}</button></section>
+  <p class="leise unterkarte">${S.online ? 'Deine Daten liegen auf diesem iPhone und als private Kopie in deinem GitHub-Konto.' : 'Deine Daten liegen nur auf diesem iPhone. Löschst du das Symbol vom Home-Bildschirm, können sie weg sein. Sichere vorher.'}</p><p class="leise version">Gym ${APPVERSION}</p></main><input type="file" id="datei" accept=".json,application/json" hidden>`;
 }
 function iphoneAnleitung() {
   const s = ['Öffne die App „Kurzbefehle“. Sie ist auf jedem iPhone dabei.', 'Tippe oben rechts auf Plus.', 'Tippe oben auf den Namen, dann auf „Umbenennen“, und schreib genau: <b>Gym Pause</b>', 'Such unten nach „Timer starten“ und tippe es an.', 'Halte in der neuen Zeile die Zahl gedrückt und wähl „Kurzbefehleingabe“.', 'Tippe daneben auf „Minuten“ und stell auf „Sekunden“ um.', 'Tippe oben rechts auf „Fertig“ und komm hierher zurück.', 'Tippe unten auf „Mit 10 Sekunden testen“. Fragt das iPhone nach Erlaubnis, tippe auf „Erlauben“.'];
@@ -626,7 +629,7 @@ const AKTION = {
   pause(el) { S.einst.pause = Math.max(15, Math.min(900, S.einst.pause + +el.dataset.w)); sichereEinst(); const zl = el.closest('.zaehler'), b = $$('button', zl); $('b', zl).textContent = minSek(S.einst.pause); b[0].disabled = S.einst.pause <= 15; b[1].disabled = S.einst.pause >= 900; },
   ton(el) { S.einst.ton = !S.einst.ton; sichereEinst(); el.setAttribute('aria-checked', S.einst.ton); if (S.einst.ton) Ton.spiel(); },
   iphoneTimer(el) { S.einst.iphoneTimer = !S.einst.iphoneTimer; sichereEinst(); el.setAttribute('aria-checked', S.einst.iphoneTimer); if (S.einst.iphoneTimer) iphoneAnleitung(); },
-  iphoneAnleitung, sichern,
+  iphoneAnleitung, sichern, online: onlineOeffnen,
   einspielen() { $('#datei').click(); },
   spaeter() { S.einst.erinnernAb = Date.now() + 14 * TAG; sichereEinst(); malen(); },
 };
@@ -688,6 +691,7 @@ document.addEventListener('visibilitychange', () => {
   uhr();
   if (!$('#training').hidden) wachBleiben(); else if (!$('#blaetter').children.length) malen();
   neueVersion();
+  Online.bald(300);
   navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
 });
 DB.beiFehler = () => hinweis('Speichern hat nicht geklappt. Ist noch Platz auf dem iPhone?', 'Noch mal', () => DB.schreiben());
@@ -699,6 +703,7 @@ DB.beiFehler = () => hinweis('Speichern hat nicht geklappt. Ist noch Platz auf d
     return;
   }
   malen(true);
+  Online.bald(800);
   if (S.aktiv) trainingOeffnen();
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator) {

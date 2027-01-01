@@ -327,3 +327,6 @@ button.ezeile:active{transform:none;opacity:.6}
 main.neu>*{animation:auf .32s var(--kurve) backwards}
 main.neu>:nth-child(2){animation-delay:.03s}main.neu>:nth-child(3){animation-delay:.06s}main.neu>:nth-child(n+4){animation-delay:.09s}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.warnt{color:var(--rot)}
+.lesen+.formular{padding-top:16px}.formular+.lesen{padding-top:30px}

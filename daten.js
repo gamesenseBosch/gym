@@ -4,7 +4,7 @@ const FORMAT = 1; // Version des Datenformats. Bei Änderungen erhöhen und in S
 const SCHRITTE = {};
 const VORGABEN = { pause: 180, ton: true, iphoneTimer: false, letzteSicherung: null, erinnernAb: null };
 
-const S = { uebungen: new Map(), vorlagen: [], einheiten: [], aktiv: null, timer: null, plan: { folge: [], start: null, tage: {}, war: {} }, einst: { ...VORGABEN } };
+const S = { uebungen: new Map(), vorlagen: [], einheiten: [], aktiv: null, timer: null, online: null, plan: { folge: [], start: null, tage: {}, war: {} }, einst: { ...VORGABEN } };
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 const DB = {
@@ -35,7 +35,8 @@ const DB = {
     await DB.oeffnen();
     const t = DB.db.transaction(['uebungen', 'vorlagen', 'einheiten', 'kv']);
     const hol = (n, f = 'getAll', ...a) => new Promise((ok, nein) => { const r = t.objectStore(n)[f](...a); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); });
-    const [uebungen, vorlagen, einheiten, aktiv, timer, einst, format, plan] = await Promise.all([hol('uebungen'), hol('vorlagen'), hol('einheiten'), hol('kv', 'get', 'aktiv'), hol('kv', 'get', 'timer'), hol('kv', 'get', 'einst'), hol('kv', 'get', 'format'), hol('kv', 'get', 'plan')]);
+    const [uebungen, vorlagen, einheiten, aktiv, timer, einst, format, plan, online] = await Promise.all([hol('uebungen'), hol('vorlagen'), hol('einheiten'), hol('kv', 'get', 'aktiv'), hol('kv', 'get', 'timer'), hol('kv', 'get', 'einst'), hol('kv', 'get', 'format'), hol('kv', 'get', 'plan'), hol('kv', 'get', 'online')]);
+    S.online = online || null;
     let d = { uebungen, vorlagen, einheiten, aktiv: aktiv || null, einst: einst || {}, plan };
     const von = format || FORMAT;
     if (von < FORMAT) { d = umbauen(d, von); uebernehmen(d); await DB.allesSchreiben(); } else uebernehmen(d);
@@ -46,6 +47,8 @@ const DB = {
   // Schreibt sofort. Jede Änderung: [Ablage, Schlüssel, Wert]; Wert undefined löscht.
   // Klappt es nicht (iOS trennt die Verbindung manchmal im Hintergrund), wird neu verbunden und wiederholt.
   sichern(...liste) {
+    // Dauerhafte Daten geändert: in derselben Speicherung vormerken, dass die Online-Kopie veraltet ist
+    if (S.online && liste.some(([a, k]) => a !== 'kv' || k === 'plan' || k === 'einst')) { S.online.offen = true; S.online.nr++; liste.push(['kv', 'online', S.online]); Online.bald(); }
     const nr = ++DB.lauf;
     for (const [ablage, schluessel, wert] of liste) DB.offen.set(ablage + '/' + schluessel, { ablage, schluessel, wert: wert === undefined ? undefined : structuredClone(wert), nr });
     return DB.schreiben();
@@ -76,6 +79,7 @@ const DB = {
   // Ersetzt den kompletten Bestand in einem Rutsch: ganz oder gar nicht
   async allesSchreiben() {
     if (!DB.db) await DB.oeffnen();
+    if (S.online) { S.online.offen = true; S.online.nr++; }
     await new Promise((ok, nein) => {
       const t = DB.db.transaction(['uebungen', 'vorlagen', 'einheiten', 'kv'], 'readwrite');
       for (const n of ['uebungen', 'vorlagen', 'einheiten', 'kv']) t.objectStore(n).clear();
@@ -86,10 +90,12 @@ const DB = {
       kv.put(FORMAT, 'format'); kv.put(S.einst, 'einst'); kv.put(S.plan, 'plan');
       if (S.aktiv) kv.put(S.aktiv, 'aktiv');
       if (S.timer) kv.put(S.timer, 'timer');
+      if (S.online) kv.put(S.online, 'online');
       t.oncomplete = ok;
       t.onerror = t.onabort = () => nein(t.error);
     });
     DB.offen.clear();
+    Online.bald();
   },
 };
 
@@ -118,10 +124,10 @@ const uebungAendern = (id, neu) => sichereUebung({ ...uebung(id), ...neu });
 
 // ---------- Sicherung ----------
 const Sicherung = {
+  text: (ohneAktiv) => JSON.stringify({ app: 'gym', format: FORMAT, erstellt: Date.now(), daten: { uebungen: [...S.uebungen.values()], vorlagen: S.vorlagen, einheiten: S.einheiten, aktiv: ohneAktiv ? null : S.aktiv, einst: S.einst, plan: S.plan } }),
   datei() {
     const d = new Date(), z = (n) => String(n).padStart(2, '0');
-    const inhalt = { app: 'gym', format: FORMAT, erstellt: d.getTime(), daten: { uebungen: [...S.uebungen.values()], vorlagen: S.vorlagen, einheiten: S.einheiten, aktiv: S.aktiv, einst: S.einst, plan: S.plan } };
-    return new File([JSON.stringify(inhalt)], `Gym-Sicherung-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.json`, { type: 'application/json' });
+    return new File([Sicherung.text()], `Gym-Sicherung-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.json`, { type: 'application/json' });
   },
 
   // Prüft eine Datei streng, bevor irgendetwas ersetzt wird
