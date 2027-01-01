@@ -1,4 +1,4 @@
-const APPVERSION = '1.1';
+const APPVERSION = '1.2';
 const Z = { seite: 'training', vorlage: null, reiter: 'muskeln', monat: null, korrektur: null, korrekturBlatt: null, korrekturWahl: null };
 const alsApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const inSafari = 'standalone' in navigator && !navigator.standalone;
@@ -285,7 +285,7 @@ function abhaken(el) {
   sichereAktiv();
   if (n) {
     const p = pauseVon(ue);
-    timerSetzen({ ende: Date.now() + p * 1000, dauer: p, satz: s.id, gemeldet: false });
+    if (S.einst.pausenTimer) timerSetzen({ ende: Date.now() + p * 1000, dauer: p, satz: s.id, gemeldet: false });
     setTimeout(() => zeigeSatz(n), 260);
     if (S.einst.iphoneTimer) iphoneTimer(p);
   } else timerSetzen(null);
@@ -491,8 +491,8 @@ function korrekturMalen() {
 // ================= Einstellungen =================
 function vEinstellungen() {
   const e = S.einst, schalter = (a, an, t) => `<button type="button" class="schalter" role="switch" data-a="${a}" aria-checked="${an}" aria-label="${t}"><i></i></button>`;
-  return `<main>${kopf('Einstellungen')}<h2 class="abschnitt">Pause</h2><section class="karte einst"><div class="ezeile"><div><b>Pausenlänge</b></div><div class="zaehler breit"><button type="button" data-a="pause" data-w="-15" aria-label="15 Sekunden weniger" ${e.pause <= 15 ? 'disabled' : ''}>${I.minus}</button><b>${minSek(e.pause)}</b><button type="button" data-a="pause" data-w="15" aria-label="15 Sekunden mehr" ${e.pause >= 900 ? 'disabled' : ''}>${I.plus}</button></div></div><div class="ezeile"><div><b>Ton am Ende</b></div>${schalter('ton', e.ton, 'Ton am Ende der Pause')}</div><div class="ezeile"><div><b>iPhone-Timer mitstarten</b><p class="leise">Klingelt auch bei gesperrtem Bildschirm.</p></div>${schalter('iphoneTimer', e.iphoneTimer, 'iPhone-Timer mitstarten')}</div><button type="button" class="ezeile" data-a="iphoneAnleitung"><div><b>So richtest du ihn ein</b></div>${I.weiter}</button></section>
-  <p class="leise unterkarte">Der eigene Timer klingelt nur, solange Gym offen ist. Bei gesperrtem Bildschirm oder in einer anderen App bleibt er meist stumm. Die Restzeit stimmt trotzdem immer.</p>
+  return `<main>${kopf('Einstellungen')}<h2 class="abschnitt">Pause</h2><section class="karte einst"><div class="ezeile"><div><b>Timer in Gym</b><p class="leise">Startet, wenn du einen Satz abhakst.</p></div>${schalter('pausenTimer', e.pausenTimer, 'Timer in Gym')}</div><div class="ezeile"><div><b>Pausenlänge</b></div><div class="zaehler breit"><button type="button" data-a="pause" data-w="-15" aria-label="15 Sekunden weniger" ${e.pause <= 15 ? 'disabled' : ''}>${I.minus}</button><b>${minSek(e.pause)}</b><button type="button" data-a="pause" data-w="15" aria-label="15 Sekunden mehr" ${e.pause >= 900 ? 'disabled' : ''}>${I.plus}</button></div></div>${e.pausenTimer ? `<div class="ezeile"><div><b>Ton am Ende</b></div>${schalter('ton', e.ton, 'Ton am Ende der Pause')}</div>` : ''}<div class="ezeile"><div><b>iPhone-Timer mitstarten</b><p class="leise">Klingelt auch bei gesperrtem Bildschirm.</p></div>${schalter('iphoneTimer', e.iphoneTimer, 'iPhone-Timer mitstarten')}</div><button type="button" class="ezeile" data-a="iphoneAnleitung"><div><b>So richtest du ihn ein</b></div>${I.weiter}</button></section>
+  ${e.pausenTimer ? '<p class="leise unterkarte">Der Timer in Gym klingelt nur, solange Gym offen ist. Bei gesperrtem Bildschirm oder in einer anderen App bleibt er meist stumm. Die Restzeit stimmt trotzdem immer.</p>' : ''}
   <h2 class="abschnitt">Automatische Sicherung</h2><section class="karte einst"><button type="button" class="ezeile" data-a="online"><div><b>${S.online ? 'Verbunden' : 'Schlüssel eingeben'}</b><p class="leise${Online.klemmt() ? ' warnt' : ''}" data-online>${esc(Online.zustand())}</p></div>${I.weiter}</button></section>
   <h2 class="abschnitt">Sicherung als Datei</h2><section class="karte einst"><button type="button" class="ezeile" data-a="sichern"><div><b>Jetzt sichern</b><p class="leise">${e.letzteSicherung ? `Zuletzt ${vorWann(e.letzteSicherung)}` : 'Noch nie gesichert'}</p></div>${I.weiter}</button><button type="button" class="ezeile" data-a="einspielen"><div><b>Wiederherstellen</b></div>${I.weiter}</button></section>
   <p class="leise unterkarte">${S.online ? 'Deine Daten liegen auf diesem iPhone und als private Kopie in deinem GitHub-Konto.' : 'Deine Daten liegen nur auf diesem iPhone. Löschst du das Symbol vom Home-Bildschirm, können sie weg sein. Sichere vorher.'}</p><p class="leise version">Gym ${APPVERSION}</p></main><input type="file" id="datei" accept=".json,application/json" hidden>`;
@@ -627,6 +627,7 @@ const AKTION = {
   muskelDetail: (el) => gruppenDetail(el.dataset.id, 'muskel', el.dataset.id),
   alleEinheiten, korrektur: (el) => korrigieren(el.dataset.id),
   pause(el) { S.einst.pause = Math.max(15, Math.min(900, S.einst.pause + +el.dataset.w)); sichereEinst(); const zl = el.closest('.zaehler'), b = $$('button', zl); $('b', zl).textContent = minSek(S.einst.pause); b[0].disabled = S.einst.pause <= 15; b[1].disabled = S.einst.pause >= 900; },
+  pausenTimer() { S.einst.pausenTimer = !S.einst.pausenTimer; sichereEinst(); if (!S.einst.pausenTimer && S.timer) timerSetzen(null); malen(); },
   ton(el) { S.einst.ton = !S.einst.ton; sichereEinst(); el.setAttribute('aria-checked', S.einst.ton); if (S.einst.ton) Ton.spiel(); },
   iphoneTimer(el) { S.einst.iphoneTimer = !S.einst.iphoneTimer; sichereEinst(); el.setAttribute('aria-checked', S.einst.iphoneTimer); if (S.einst.iphoneTimer) iphoneAnleitung(); },
   iphoneAnleitung, sichern, online: onlineOeffnen,

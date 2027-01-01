@@ -2,7 +2,7 @@
 const FORMAT = 1; // Version des Datenformats. Bei Änderungen erhöhen und in SCHRITTE einen Umbau ergänzen.
 // SCHRITTE[1] baut Daten von Format 1 auf 2 um, und so weiter. Nie etwas löschen.
 const SCHRITTE = {};
-const VORGABEN = { pause: 180, ton: true, iphoneTimer: false, letzteSicherung: null, erinnernAb: null };
+const VORGABEN = { pause: 180, pausenTimer: false, ton: true, iphoneTimer: false, letzteSicherung: null, erinnernAb: null };
 
 const S = { uebungen: new Map(), vorlagen: [], einheiten: [], aktiv: null, timer: null, online: null, plan: { folge: [], start: null, tage: {}, war: {} }, einst: { ...VORGABEN } };
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -149,7 +149,7 @@ const Sicherung = {
     const planOk = !p || (Array.isArray(p.folge) && p.folge.length <= 14 && p.folge.every(kurz) && (p.folge.length ? tagOk(p.start) : true) && p.tage && Object.entries(p.tage).every(([k, v]) => tagOk(k) && kurz(v)) && p.war && Object.keys(p.war).every(tagOk));
     if (!ok || !planOk) falsch();
     const einst = { ...VORGABEN };
-    for (const k of ['ton', 'iphoneTimer']) if (typeof d.einst?.[k] === 'boolean') einst[k] = d.einst[k];
+    for (const k of ['pausenTimer', 'ton', 'iphoneTimer']) if (typeof d.einst?.[k] === 'boolean') einst[k] = d.einst[k];
     if (Number.isFinite(d.einst?.pause) && d.einst.pause >= 15 && d.einst.pause <= 900) einst.pause = d.einst.pause;
     einst.letzteSicherung = Number.isFinite(x.erstellt) ? x.erstellt : null;
     return { erstellt: x.erstellt, daten: { ...d, einst } };
