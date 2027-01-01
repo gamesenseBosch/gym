@@ -1,7 +1,7 @@
 // Macht die App ohne Internet nutzbar. Bei jeder neuen Version VERSION erhöhen.
 // Neue Dateien werden im Hintergrund geladen, aber erst benutzt, wenn die App "wechseln" schickt.
 // Das macht sie nur, wenn gerade kein Training läuft. Trainingsdaten liegen woanders und werden hier nie berührt.
-const VERSION = '3';
+const VERSION = '4';
 const DATEIEN = ['index.html', 'stil.css', 'rechnen.js', 'daten.js', 'teile.js', 'kalender.js', 'online.js', 'app.js', 'manifest.webmanifest', 'inter-tight.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const ABLAGE = 'gym-v' + VERSION, ZEIGER = 'gym-zeiger', ZIEL = new URL('zeiger', self.registration.scope).href;
 

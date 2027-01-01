@@ -1,4 +1,4 @@
-const APPVERSION = '1.2';
+const APPVERSION = '1.3';
 const Z = { seite: 'training', vorlage: null, reiter: 'muskeln', monat: null, korrektur: null, korrekturBlatt: null, korrekturWahl: null };
 const alsApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const inSafari = 'standalone' in navigator && !navigator.standalone;

@@ -112,7 +112,10 @@ nav button[aria-current]{color:var(--text)}
 .wert:focus::placeholder{color:transparent}
 .fertig .wert{background:transparent}
 .haken{width:48px;height:48px;justify-self:end;display:grid;place-items:center;border-radius:16px;background:var(--feld);color:#777881}
-.haken[aria-pressed=true]{background:var(--hell);color:#1B1C1E}
+.haken[aria-pressed=true]{background:var(--gruen);color:#10251B}
+.satz.fertig{background:rgba(116,201,163,.15)}
+.satz.fertig .nr{color:var(--gruen)}
+.satz.fertig+.satz.fertig{margin-top:4px;border-top-color:transparent}
 .haken.weg{background:none;color:#94959D}
 .smehr{height:0;overflow:hidden;visibility:hidden;color:#9C9DA6;display:grid;place-items:center;border-radius:14px}
 .pm{height:0;overflow:hidden;visibility:hidden;opacity:0;display:grid;grid-template-columns:1fr 1fr;transition:opacity .2s}
